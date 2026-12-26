@@ -1,0 +1,9 @@
+package com.krikbuzz.controller;
+import com.krikbuzz.model.*;import com.krikbuzz.repository.*;import org.springframework.web.bind.annotation.*;import org.springframework.http.*;import org.springframework.security.core.Authentication;import java.util.*;
+@RestController @RequestMapping("/api/matches/{matchId}") public class PredictionController {
+ private final PredictionRepository predictions;private final MatchRepository matches;private final UserRepository users;private final DeliveryRepository balls;
+ public PredictionController(PredictionRepository p,MatchRepository m,UserRepository u,DeliveryRepository b){predictions=p;matches=m;users=u;balls=b;}
+ record PredictionInput(int innings,int over,String bucket){}
+ @PostMapping("/predictions") public ResponseEntity<?> predict(@PathVariable String matchId,@RequestBody PredictionInput x,Authentication auth){CricketMatch m=matches.findById(matchId).orElse(null);if(m==null)return ResponseEntity.notFound().build();if(x.over()<=m.legalBalls/6)return ResponseEntity.status(409).body(Map.of("error","Prediction is locked when the over starts"));if(!List.of("0-5","6-10","11+").contains(x.bucket()))return ResponseEntity.badRequest().body(Map.of("error","Bucket must be 0-5, 6-10 or 11+"));AppUser u=users.findByEmail(auth.getName()).orElseThrow();if(predictions.existsByUserIdAndMatchIdAndInningsAndOverNumber(u.id,matchId,x.innings(),x.over()))return ResponseEntity.status(409).body(Map.of("error","One prediction per over is allowed"));Prediction p=new Prediction();p.userId=u.id;p.matchId=matchId;p.innings=x.innings();p.overNumber=x.over();p.bucket=x.bucket();return ResponseEntity.ok(predictions.save(p));}
+ @GetMapping("/leaderboard") public List<Prediction> leaderboard(@PathVariable String matchId){return predictions.findByMatchIdOrderByPointsDesc(matchId);}
+}

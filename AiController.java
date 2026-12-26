@@ -1,0 +1,7 @@
+package com.krikbuzz.controller;
+import com.krikbuzz.model.*;import com.krikbuzz.repository.*;import org.springframework.web.bind.annotation.*;import org.springframework.http.*;import java.util.*;
+@RestController @RequestMapping("/api/matches/{matchId}") public class AiController {
+ private final MatchRepository matches;private final DeliveryRepository balls;
+ public AiController(MatchRepository m,DeliveryRepository b){matches=m;balls=b;}
+ @PostMapping("/ask") public ResponseEntity<?> ask(@PathVariable String matchId,@RequestBody Map<String,String> req){CricketMatch m=matches.findById(matchId).orElse(null);if(m==null)return ResponseEntity.notFound().build();String q=req.getOrDefault("question","").toLowerCase();List<Delivery> feed=balls.findByMatchIdOrderBySeqAsc(matchId);String answer;if(q.contains("top scorer")||q.contains("most runs")){Map<Integer,Integer> runs=new HashMap<>();for(Delivery b:feed)runs.merge(b.innings,b.batterRuns,Integer::sum);answer="The available demo feed tracks team runs, not batter identities, so an individual top scorer cannot be determined.";}else if(q.contains("score"))answer="Current score: "+m.runs+"/"+m.wickets+" in "+m.overs()+" overs. Run rate: "+String.format(Locale.US,"%.2f",m.runRate)+".";else answer="I can answer from the available match data: score is "+m.runs+"/"+m.wickets+" after "+m.overs()+" overs. The feed does not contain enough information to answer that question.";return ResponseEntity.ok(Map.of("answer",answer,"grounded",true));}
+}
